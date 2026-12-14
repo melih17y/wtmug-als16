@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+  />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>İmza Doğrulama PWA</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1>İmza Doğrulama</h1>
+          <p class="brand-sub">İstemci Tarafı Biyometrik Hizalama • 100% Yerel</p>
+        </div>
+      </div>
+      <div class="privacy-pill">Sunucuya Veri Gönderilmez</div>
+    </header>
+
+    <nav class="stepper" aria-label="İş akışı adımları">
+      <button type="button" class="step-item active" data-step="0">
+        <span class="step-num">01</span>
+        <span class="step-label">Kurulum</span>
+      </button>
+      <button type="button" class="step-item" data-step="1">
+        <span class="step-num">02</span>
+        <span class="step-label">Evrak</span>
+      </button>
+      <button type="button" class="step-item" data-step="2">
+        <span class="step-num">03</span>
+        <span class="step-label">İmza</span>
+      </button>
+      <button type="button" class="step-item" data-step="3">
+        <span class="step-num">04</span>
+        <span class="step-label">Sonuç</span>
+      </button>
+    </nav>
+
+    <main class="panel">
+      <!-- AŞAMA 1: KONTROLÖR AYARLARI -->
+      <section id="stage-1" class="stage active">
+        <div class="stage-header">
+          <span class="role-badge controller">Kontrolör</span>
+          <h2>Ayarlar ve Doğrulama Kurulumu</h2>
+          <p>Tüm adımlarda dairesel çerçeve kullanılır; eşik ve ardışık imza sayısını belirleyin.</p>
+        </div>
+
+        <div class="circle-stage decor-circle">
+          <div class="circle-inner-ring"></div>
+          <div class="decor-content">
+            <span class="decor-kicker">Dairesel Çerçeve</span>
+            <strong id="setup-summary-badge">5 İmza • %85 Eşik</strong>
+            <small>80×80 Matris • 1.563.125 Poz/İmza</small>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <label class="field-label">Ardışık Dokunmatik İmza Sayısı</label>
+          <div class="segmented" id="sig-count-group" role="group" aria-label="Ardışık imza sayısı">
+            <button type="button" data-count="3">3 İmza</button>
+            <button type="button" data-count="5" class="selected">5 İmza</button>
+            <button type="button" data-count="10">10 İmza</button>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="field-row">
+            <label for="threshold-slider" class="field-label">Minimum Benzerlik Eşiği</label>
+            <span id="threshold-value" class="value-chip">%85</span>
+          </div>
+          <input id="threshold-slider" type="range" min="50" max="100" step="1" value="85" />
+          <div class="scale-ticks">
+            <span>%50</span>
+            <span>%75</span>
+            <span>%100</span>
+          </div>
+        </div>
+
+        <button id="to-stage-2" type="button" class="btn btn-primary">
+          Evrak İmzasını Yüklemeye Geç
+        </button>
+      </section>
+
+      <!-- AŞAMA 2: EVRAK İMZASININ YÜKLENMESİ VE TEMİZLENMESİ -->
+      <section id="stage-2" class="stage">
+        <div class="stage-header">
+          <span class="role-badge controller">Kontrolör</span>
+          <h2>Evrak İmzası Yükleme ve Temizleme</h2>
+          <p>İmzayı dairesel alana oturtun, siyah-beyaz eşikleyin ve istenmeyen izleri temizleyin.</p>
+        </div>
+
+        <div class="action-grid two-col">
+          <button id="btn-camera" type="button" class="btn btn-secondary">
+            Arka Kamera ile Çek
+          </button>
+          <label class="btn btn-secondary file-btn">
+            Dosya / Galeri Yükle
+            <input id="file-input" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+
+        <div id="camera-modal" class="camera-panel hidden">
+          <div class="circle-stage camera-circle">
+            <video id="camera-video" autoplay playsinline muted></video>
+            <div class="circle-guide-dashed"></div>
+          </div>
+          <div class="action-grid two-col">
+            <button id="btn-capture" type="button" class="btn btn-primary">Fotoğrafı Yakala</button>
+            <button id="btn-close-camera" type="button" class="btn btn-ghost">Kamerayı Kapat</button>
+          </div>
+        </div>
+
+        <!-- 2A: Dairesel Çerçeveye Oturtma -->
+        <div id="crop-phase" class="sub-phase">
+          <p class="helper-text">
+            Görseli sürükleyerek kaydırın ve yakınlaştırma ayarıyla imzayı dairesel çerçeveye ortalayın.
+          </p>
+          <div class="circle-stage canvas-circle">
+            <canvas id="crop-canvas" width="320" height="320"></canvas>
+            <div class="circle-crosshair" aria-hidden="true"></div>
+          </div>
+
+          <div class="card-block">
+            <div class="field-row">
+              <label for="zoom-slider" class="field-label">Yakınlaştırma</label>
+              <span id="zoom-value" class="value-chip">1.00x</span>
+            </div>
+            <input id="zoom-slider" type="range" min="0.4" max="4" step="0.05" value="1" />
+          </div>
+
+          <button id="btn-apply-threshold" type="button" class="btn btn-primary">
+            Siyah-Beyaz Dönüşüm ve Silgiye Geç
+          </button>
+        </div>
+
+        <!-- 2B: Siyah-Beyaz Eşik & 20 Adımlı Silgi -->
+        <div id="clean-phase" class="sub-phase hidden">
+          <p class="helper-text">
+            Eşik ayarıyla imzayı netleştirin; tarih, kaşe veya çizgileri dairesel silgi ile temizleyin.
+          </p>
+          <div id="clean-circle-wrap" class="circle-stage canvas-circle">
+            <canvas id="clean-canvas" width="320" height="320"></canvas>
+            <div id="eraser-cursor" class="eraser-cursor hidden" aria-hidden="true"></div>
+          </div>
+
+          <div class="card-block">
+            <div class="field-row">
+              <label for="bw-threshold-slider" class="field-label">Siyah-Beyaz Eşiği</label>
+              <span id="bw-threshold-value" class="value-chip">165</span>
+            </div>
+            <input id="bw-threshold-slider" type="range" min="30" max="230" step="1" value="165" />
+
+            <div class="field-row mt-12">
+              <label for="eraser-size-slider" class="field-label">Silgi Boyutu</label>
+              <span id="eraser-size-value" class="value-chip">18 px</span>
+            </div>
+            <input id="eraser-size-slider" type="range" min="6" max="50" step="2" value="18" />
+          </div>
+
+          <div class="action-grid two-col">
+            <button id="btn-undo" type="button" class="btn btn-secondary" disabled>
+              Geri Al (<span id="undo-count">0</span>/20)
+            </button>
+            <button id="btn-reframe" type="button" class="btn btn-ghost">
+              Kaydırma / Yakınlaştırmaya Dön
+            </button>
+          </div>
+
+          <button id="to-stage-3" type="button" class="btn btn-primary">
+            İmza Sahibine Geç (Aşama 3)
+          </button>
+        </div>
+      </section>
+
+      <!-- AŞAMA 3: ARDIŞIK DOKUNMATİK İMZA ALMA -->
+      <section id="stage-3" class="stage">
+        <div class="security-banner" role="alert">
+          <span class="security-tag">GÜVENLİK UYARISI</span>
+          <p>Sayın kontrolör, imzalı evrakı imza sahibinin göremeyeceği bir konumda tutunuz.</p>
+        </div>
+
+        <div class="stage-header compact">
+          <span class="role-badge signer">İmza Sahibi</span>
+          <div class="signer-title-row">
+            <h2 id="signer-progress-title">İmza 1 / 5</h2>
+            <span id="signer-dots" class="dots-row" aria-hidden="true"></span>
+          </div>
+          <p>İşaret parmağınızla dairesel alan içine doğal imzanızı atınız.</p>
+        </div>
+
+        <div class="circle-stage signer-circle">
+          <canvas id="sign-canvas" width="320" height="320"></canvas>
+          <span class="baseline-hint" aria-hidden="true">İmza Alanı</span>
+        </div>
+
+        <div class="action-grid two-col">
+          <button id="btn-clear-sig" type="button" class="btn btn-secondary">Temizle</button>
+          <button id="btn-next-sig" type="button" class="btn btn-primary">Sonraki İmza</button>
+        </div>
+      </section>
+
+      <!-- AŞAMA 4: KARŞILAŞTIRMA MOTORU VE SONUÇ EKRANI -->
+      <section id="stage-4" class="stage">
+        <div class="stage-header">
+          <span class="role-badge system">Analiz Motoru</span>
+          <h2>Hizalama Tarama ve Sonuç</h2>
+          <p>80×80 normalize matrislerde ölçek, açı ve kaydırma kombinasyonları taranıyor.</p>
+        </div>
+
+        <div id="worker-progress-box" class="analysis-card">
+          <div class="progress-top">
+            <span id="worker-status">Web Worker başlatılıyor...</span>
+            <span id="worker-percent-label" class="value-chip">%0.0</span>
+          </div>
+          <div class="progress-track">
+            <div id="worker-bar" class="progress-fill"></div>
+          </div>
+          <div class="telemetry-row">
+            <div class="telemetry-box">
+              <small>Aktif İmza</small>
+              <strong id="tel-sig">-</strong>
+            </div>
+            <div class="telemetry-box">
+              <small>Anlık Ölçek</small>
+              <strong id="tel-scale">-</strong>
+            </div>
+            <div class="telemetry-box">
+              <small>Test Edilen Poz</small>
+              <strong id="tel-tested">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="result-box" class="hidden">
+          <div id="decision-banner" class="decision-banner"></div>
+          <p id="max-score-summary" class="summary-text"></p>
+          <div id="results-grid" class="results-grid"></div>
+          <button id="btn-restart" type="button" class="btn btn-primary">
+            Yeni Doğrulama Başlat
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
